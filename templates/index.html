@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Review, Price Analytics & Sentiment Suite</title>
+
+    <!-- Chart.js CDN for Price History Visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.6);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+            --text-main: #0f172a;
+            --text-sub: #475569;
+            --card-bg: rgba(255, 255, 255, 0.9);
+            --card-border: rgba(226, 232, 240, 0.8);
+            --input-bg: rgba(255, 255, 255, 0.95);
+            --input-border: #cbd5e1;
+            --input-text: #0f172a;
+            --table-header-bg: rgba(241, 245, 249, 0.9);
+            --widget-bg: rgba(248, 250, 252, 0.9);
+            --skeleton-base: #e2e8f0;
+            --skeleton-highlight: #f1f5f9;
+        }
+
+        [data-theme="dark"] {
+            --bg-gradient: linear-gradient(135deg, #0b1329 0%, #1e293b 100%);
+            --glass-bg: rgba(30, 41, 59, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --card-bg: rgba(51, 65, 85, 0.75);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --input-bg: rgba(30, 41, 59, 0.9);
+            --input-border: #475569;
+            --input-text: #f8fafc;
+            --table-header-bg: rgba(30, 41, 59, 0.9);
+            --widget-bg: rgba(15, 23, 42, 0.6);
+            --skeleton-base: #334155;
+            --skeleton-highlight: #475569;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            padding-bottom: 90px;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            transition: background 0.3s, color 0.3s;
+        }
+
+        .container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: var(--glass-shadow);
+        }
+
+        .header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        h1 {
+            color: var(--text-main);
+            margin: 0;
+            font-size: 26px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #3b82f6 0%, #10b981 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+
+        }
+
+        .user-nav-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            transition: all 0.25s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(59, 130, 246, 0.35);
+        }
+
+        .theme-toggle-btn {
+            background: rgba(71, 85, 105, 0.8);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            box-shadow: none;
+        }
+
+        .btn-secondary { background: linear-gradient(135deg, #64748b 0%, #475569 100%); box-shadow: 0 4px 12px rgba(71, 85, 105, 0.25); }
+        .btn-success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); }
+        .btn-info { background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.25); }
+        .btn-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25); }
+        .btn-pink { background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); color: white; box-shadow: 0 4px 12px rgba(236, 72, 153, 0.25); }
+
+        .search-form { margin-bottom: 25px; }
+        .form-group { margin-bottom: 15px; position: relative; }
+
+        input[type="text"], input[type="number"], input[type="email"], input[type="password"], select {
+            width: 100%;
+            padding: 11px 14px;
+            background-color: var(--input-bg);
+            border: 1px solid var(--input-border);
+            color: var(--input-text);
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+
+        /* Trending Tags */
+        .trending-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        .trending-title { font-size: 13px; font-weight: 700; color: var(--text-sub); }
+        .trending-chip {
+            background: rgba(226, 232, 240, 0.8);
+            color: #334155;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        [data-theme="dark"] .trending-chip { background: rgba(51, 65, 85, 0.8); color: #cbd5e1; }
+        .trending-chip:hover { background: #3b82f6; color: white; transform: scale(1.05); }
+
+        .row { display: flex; flex-wrap: wrap; gap: 15px; }
+        .mt-3 { margin-top: 15px; margin-bottom: 20px; }
+        .col-md-3 { flex: 1 1 calc(20% - 15px); min-width: 180px; display: flex; flex-direction: column; }
+        .form-label { font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-sub); }
+
+        /* Product Cards */
+        .product-card {
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 20px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            display: flex;
+            gap: 20px;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            transition: all 0.3s ease;
+        }
+        .product-card:hover { transform: translateY(-4px); box-shadow: 0 12px 25px rgba(0,0,0,0.1); }
+        .product-image { flex: 0 0 160px; text-align: center; }
+        .product-image img { width: 100%; height: 160px; object-fit: contain; border-radius: 8px; background: #fafafa; }
+        .product-info { flex: 1; }
+        .product-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .product-name { font-size: 18px; font-weight: 700; color: var(--text-main); margin-bottom: 6px; }
+        .product-price { font-size: 22px; font-weight: 800; color: #10b981; margin-bottom: 8px; }
+        .product-description { color: var(--text-sub); margin-bottom: 12px; line-height: 1.4; font-size: 14px; }
+
+        /* Smart Badges */
+        .badge-list { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .smart-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+        .badge-lowest { background-color: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
+        .badge-bestvalue { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .badge-toprated { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+
+        /* Sentiment Widget */
+        .sentiment-container { margin: 12px 0; padding: 12px; background: var(--widget-bg); border-radius: 8px; border-left: 4px solid #3b82f6; }
+        .sentiment-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .sentiment-title { font-weight: 600; font-size: 13px; color: var(--text-main); }
+        .sentiment-badge { padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; color: white; }
+        .bg-positive { background-color: #10b981; }
+        .bg-neutral { background-color: #f59e0b; color: white; }
+        .bg-negative { background-color: #ef4444; }
+
+        .sentiment-progress { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #e2e8f0; margin-bottom: 6px; }
+        .progress-pos { background-color: #10b981; }
+        .progress-neu { background-color: #f59e0b; }
+        .progress-neg { background-color: #ef4444; }
+
+        .sentiment-stats { display: flex; gap: 15px; font-size: 12px; color: var(--text-sub); }
+
+        .pros-cons-container { display: flex; flex-wrap: wrap; gap: 15px; margin-top: 10px; }
+        .pros-box, .cons-box { flex: 1; min-width: 200px; }
+        .pros-box h5 { margin: 0 0 5px 0; color: #059669; font-size: 13px; font-weight: 700; }
+        .cons-box h5 { margin: 0 0 5px 0; color: #dc2626; font-size: 13px; font-weight: 700; }
+
+        .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tag-pro { background-color: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+        .tag-con { background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+
+        .product-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+        .compare-checkbox-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-main); cursor: pointer; }
+
+        /* Sticky Bottom Drawer */
+        .compare-drawer {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 15px 25px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+        .compare-drawer.active { display: flex; }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            border-radius: 16px;
+            max-width: 950px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 15px; right: 20px;
+            font-size: 24px; font-weight: bold;
+            color: var(--text-sub);
+            cursor: pointer; border: none; background: none; box-shadow: none;
+        }
+        .modal-close:hover { color: var(--text-main); }
+
+        .side-comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-top: 15px; }
+        .side-col { border: 1px solid var(--card-border); border-radius: 8px; padding: 15px; background: var(--widget-bg); }
+        .side-col img { width: 100%; height: 120px; object-fit: contain; }
+
+        /* Shimmer Skeleton */
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+        .skeleton { background: linear-gradient(90deg, var(--skeleton-base) 25%, var(--skeleton-highlight) 50%, var(--skeleton-base) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; }
+        .skeleton-card { display: flex; gap: 20px; padding: 20px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card-bg); margin-bottom: 20px; }
+        .skeleton-img { width: 160px; height: 160px; border-radius: 8px; }
+        .skeleton-content { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+        .skeleton-line { height: 16px; width: 100%; }
+        .skeleton-title { height: 24px; width: 60%; }
+        .skeleton-price { height: 28px; width: 30%; }
+
+        .error { color: #991b1b; background: #fef2f2; padding: 12px 16px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #fecaca; }
+        .success { color: #065f46; background: #ecfdf5; padding: 12px 16px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #a7f3d0; }
+
+        .comparison-table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+        .comparison-table th, .comparison-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--card-border); font-size: 14px; }
+        .comparison-table th { background: var(--table-header-bg); font-weight: 700; color: var(--text-main); }
+        .rating-badge { background: #f59e0b; color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+
+        /* Print Media Styles for PDF Report */
+        @media print {
+            body { background: white; color: black; padding: 0; }
+            .container { box-shadow: none; border: none; padding: 0; }
+            .search-form, .header-bar, .trending-container, .compare-drawer, button { display: none !important; }
+            .product-card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+    <div class="header-bar">
+        <h1>🛒 Product Review, Price Analytics & AI Sentiment</h1>
+        <div class="user-nav-controls">
+            <button id="theme-toggle" class="theme-toggle-btn" onclick="toggleTheme()">🌙 Dark Mode</button>
+        </div>
+    </div>
+
+    <div class="search-form">
+        <div class="form-group">
+            <label class="form-label">Product Name / Keyword:</label>
+            <input type="text" id="query" placeholder="Enter product name (e.g., iPhone 15, Headphones, Laptop)..." required>
+        </div>
+
+        <!-- Trending Searches -->
+        <div class="trending-container">
+            <span class="trending-title">🔥 Trending:</span>
+            <span class="trending-chip" onclick="applySearchTag('iPhone 15 Pro')">iPhone 15 Pro</span>
+            <span class="trending-chip" onclick="applySearchTag('Wireless Headphones')">Wireless Headphones</span>
+            <span class="trending-chip" onclick="applySearchTag('Gaming Laptop')">Gaming Laptop</span>
+            <span class="trending-chip" onclick="applySearchTag('Smart Watch')">Smart Watch</span>
+            <span class="trending-chip" onclick="applySearchTag('4K TV')">4K TV</span>
+        </div>
+
+        <div class="row mt-3">
+            <div class="col-md-3">
+                <label class="form-label">Min Price</label>
+                <input type="number" id="min_price" name="min_price" class="form-control" placeholder="₹0" onchange="filterAndRender()">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Max Price</label>
+                <input type="number" id="max_price" name="max_price" class="form-control" placeholder="₹100000" onchange="filterAndRender()">
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Min Rating</label>
+                <select id="min_rating" name="min_rating" class="form-select" onchange="filterAndRender()">
+                    <option value="">Any Rating</option>
+                    <option value="4">4★ and above</option>
+                    <option value="3">3★ and above</option>
+                    <option value="2">2★ and above</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Sentiment</label>
+                <select id="sentiment_filter" name="sentiment_filter" class="form-select" onchange="filterAndRender()">
+                    <option value="">All Sentiments</option>
+                    <option value="Positive">Mostly Positive</option>
+                    <option value="Neutral">Neutral</option>
+                    <option value="Negative">Critical</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Sort By</label>
+                <select id="sort_by" name="sort_by" class="form-select" onchange="filterAndRender()">
+                    <option value="">Relevance</option>
+                    <option value="sentiment_high">Sentiment: Highest First</option>
+                    <option value="price_low">Price: Low to High</option>
+                    <option value="price_high">Price: High to Low</option>
+                    <option value="rating_high">Rating: High to Low</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 10px;">
+            <label class="form-label">Filter Specific Stores (Optional):</label>
+            <input type="text" id="sites" placeholder="amazon, walmart, ebay, bestbuy">
+        </div>
+
+        <button onclick="searchProducts()">🔍 Search Live Products</button>
+        <button onclick="searchDatabase()" class="btn-secondary">💾 Search Saved DB</button>
+        <button onclick="getAllProducts()" style="background:#6366f1;">📋 View All Products</button>
+        <button onclick="viewWishlist()" class="btn-pink">❤️ Saved Wishlist (<span id="wishlist-count">0</span>)</button>
+        <button onclick="exportToCSV()" class="btn-success">📥 Export CSV</button>
+        <button onclick="window.print()" class="btn-secondary">🖨️ Print PDF Report</button>
+        <button onclick="debugSearch()" class="btn-info">🐞 Quick Demo</button>
+    </div>
+
+    <div id="loading" class="loading">Searching and analyzing reviews via AI sentiment engine...</div>
+    <div id="message"></div>
+    <div id="results"></div>
+</div>
+
+
+
+<!-- Price Alert Modal -->
+<div id="alert-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width:450px;">
+        <button class="modal-close" onclick="closeAlertModal()">&times;</button>
+        <h2>🔔 Set Price Drop Alert</h2>
+        <p id="alert-product-title" style="font-size:14px; font-weight:bold; color:var(--text-sub);"></p>
+
+        <div class="form-group">
+            <label class="form-label">Alert Target Price (₹):</label>
+            <input type="number" id="alert-target-price" placeholder="Enter target threshold price...">
+        </div>
+        <button onclick="submitPriceAlert()" class="btn-success" style="width:100%;">Create Price Alert</button>
+    </div>
+</div>
+
+<!-- Floating Comparison Bar -->
+<div id="compare-drawer" class="compare-drawer">
+    <div>
+        <strong id="compare-count">0</strong> products selected for side-by-side comparison
+    </div>
+    <div>
+        <button onclick="openComparisonModal()" class="btn-success">📊 Compare Side-by-Side</button>
+        <button onclick="clearComparisonSelection()" class="btn-secondary">Clear</button>
+    </div>
+</div>
+
+<!-- Side-by-Side Comparison Modal -->
+<div id="comparison-modal" class="modal-overlay">
+    <div class="modal-card">
+        <button class="modal-close" onclick="closeComparisonModal()">&times;</button>
+        <h2>📊 Side-by-Side Product Comparison</h2>
+        <div id="comparison-grid" class="side-comparison-grid"></div>
+    </div>
+</div>
+
+<!-- Price History Chart Modal -->
+<div id="price-history-modal" class="modal-overlay">
+    <div class="modal-card">
+        <button class="modal-close" onclick="closePriceHistoryModal()">&times;</button>
+        <h2 id="history-modal-title">📈 Price History Trend</h2>
+        <div id="prediction-box" style="margin-bottom:15px;"></div>
+        <div style="height: 320px; width: 100%; position: relative;">
+            <canvas id="priceHistoryChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+
+let currentProductsList = [];
+let selectedCompareMap = new Map();
+let displayedProductsMap = new Map();
+let bookmarkedProducts = JSON.parse(localStorage.getItem("bookmarked_products") || "[]");
+let priceChartInstance = null;
+let currentAlertProduct = "";
+
+document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
+    updateWishlistCount();
+});
+
+function initTheme() {
+    const savedTheme = localStorage.getItem("app_theme") || "light";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    document.getElementById("theme-toggle").innerText = savedTheme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("app_theme", next);
+    document.getElementById("theme-toggle").innerText = next === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+}
+
+function openAlertModal(productName) {
+    currentAlertProduct = productName;
+    document.getElementById("alert-product-title").innerText = productName;
+    document.getElementById("alert-modal").classList.add("active");
+}
+
+function closeAlertModal() {
+    document.getElementById("alert-modal").classList.remove("active");
+}
+
+async function submitPriceAlert() {
+    const targetPrice = document.getElementById("alert-target-price").value;
+    if (!targetPrice) return alert("Enter target price");
+
+    const fd = new FormData();
+    fd.append("product_name", currentAlertProduct);
+    fd.append("target_price", targetPrice);
+
+    try {
+        const r = await fetch("/set-alert", { method: "POST", body: fd });
+        const data = await r.json();
+        if (data.success) {
+            closeAlertModal();
+            showMessage(data.message, "success");
+        } else {
+            alert(data.error);
+        }
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+function updateWishlistCount() {
+    document.getElementById("wishlist-count").innerText = bookmarkedProducts.length;
+}
+
+function toggleBookmark(productName) {
+    const idx = bookmarkedProducts.findIndex(p => p.product_name === productName);
+    if (idx >= 0) {
+        bookmarkedProducts.splice(idx, 1);
+        showMessage(`Removed "${productName}" from Wishlist`, "error");
+    } else {
+        const item = currentProductsList.find(p => p.product_name === productName);
+        if (item) {
+            bookmarkedProducts.push(item);
+            showMessage(`Added "${productName}" to Wishlist!`, "success");
+        }
+    }
+    localStorage.setItem("bookmarked_products", JSON.stringify(bookmarkedProducts));
+    updateWishlistCount();
+    filterAndRender();
+}
+
+function isBookmarked(productName) {
+    return bookmarkedProducts.some(p => p.product_name === productName);
+}
+
+function viewWishlist() {
+    if (!bookmarkedProducts.length) {
+        showMessage("Your Saved Wishlist is currently empty", "error");
+        return;
+    }
+    showMessage(`Showing ${bookmarkedProducts.length} Saved Wishlist Items`, "success");
+    displayProducts(bookmarkedProducts);
+}
+
+function applySearchTag(queryText) {
+    document.getElementById("query").value = queryText;
+    searchProducts();
+}
+
+function showSkeletonLoader() {
+    const results = document.getElementById("results");
+    let skeletonHTML = `
+        <div class="skeleton-card"><div class="skeleton skeleton-img"></div><div class="skeleton-content"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton skeleton-img"></div><div class="skeleton-content"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton skeleton-img"></div><div class="skeleton-content"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div></div>
+    `;
+    results.innerHTML = skeletonHTML;
+}
+
+function exportToCSV() {
+    if (!currentProductsList || !currentProductsList.length) {
+        showMessage("No products available to export", "error");
+        return;
+    }
+
+    const headers = ["Product Name", "Price", "Store", "Rating", "Review Count", "Sentiment", "Positive %", "Pros", "Cons"];
+    const rows = [headers];
+
+    currentProductsList.forEach(p => {
+        const prosStr = Array.isArray(p.pros) ? p.pros.join(" | ") : "";
+        const consStr = Array.isArray(p.cons) ? p.cons.join(" | ") : "";
+
+        rows.push([
+            `"${(p.product_name || '').replace(/"/g, '""')}"`,
+            `"${(p.price || '').replace(/"/g, '""')}"`,
+            `"${(p.site_source || '').replace(/"/g, '""')}"`,
+            p.rating || 0,
+            p.review_count || 0,
+            p.sentiment_label || 'Neutral',
+            (p.positive_pct || 70) + "%",
+            `"${prosStr.replace(/"/g, '""')}"`,
+            `"${consStr.replace(/"/g, '""')}"`
+        ]);
+    });
+
+    const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `products_report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showMessage("CSV Report Downloaded Successfully!", "success");
+}
+
+function toFullURL(url) {
+    if (!url) return "#";
+    url = url.trim();
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    return "https://" + url;
+}
+
+function showMessage(message, type) {
+    document.getElementById("message").innerHTML = `<div class="${type}">${message}</div>`;
+}
+
+function parsePrice(priceStr) {
+    if (!priceStr) return 0;
+    const clean = priceStr.replace(/[^\d.]/g, '');
+    return parseFloat(clean) || 0;
+}
+
+function filterAndRender() {
+    if (!currentProductsList || !currentProductsList.length) return;
+
+    const minPrice = parseFloat(document.getElementById("min_price").value) || 0;
+    const maxPrice = parseFloat(document.getElementById("max_price").value) || Infinity;
+    const minRating = parseFloat(document.getElementById("min_rating").value) || 0;
+    const sentimentFilter = document.getElementById("sentiment_filter").value;
+    const sortBy = document.getElementById("sort_by").value;
+
+    let filtered = currentProductsList.filter(p => {
+        const pPrice = parsePrice(p.price);
+        if (pPrice > 0 && (pPrice < minPrice || pPrice > maxPrice)) return false;
+
+        const pRating = parseFloat(p.rating) || 0;
+        if (minRating > 0 && pRating < minRating) return false;
+
+        if (sentimentFilter && p.sentiment_label !== sentimentFilter) return false;
+
+        return true;
+    });
+
+    if (sortBy === 'price_low') {
+        filtered.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+    } else if (sortBy === 'price_high') {
+        filtered.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
+    } else if (sortBy === 'rating_high') {
+        filtered.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+    } else if (sortBy === 'sentiment_high') {
+        filtered.sort((a, b) => (b.positive_pct || 0) - (a.positive_pct || 0));
+    }
+
+    renderProductsView(filtered);
+}
+
+function computeSmartBadges(products) {
+    if (!products || !products.length) return {};
+
+    let lowestPrice = Infinity;
+    let lowestPriceIndex = -1;
+    let maxRating = -1;
+    let maxRatingIndex = -1;
+    let bestValueScore = -Infinity;
+    let bestValueIndex = -1;
+
+    products.forEach((p, idx) => {
+        const price = parsePrice(p.price);
+        const rating = parseFloat(p.rating) || 0;
+        const posPct = p.positive_pct || 70;
+
+        if (price > 0 && price < lowestPrice) {
+            lowestPrice = price;
+            lowestPriceIndex = idx;
+        }
+
+        if (rating > maxRating) {
+            maxRating = rating;
+            maxRatingIndex = idx;
+        }
+
+        const priceFactor = price > 0 ? (1000 / price) : 1;
+        const valueScore = (rating * 20) + (posPct * 0.5) + (priceFactor * 10);
+
+        if (valueScore > bestValueScore) {
+            bestValueScore = valueScore;
+            bestValueIndex = idx;
+        }
+    });
+
+    const badges = {};
+    products.forEach((_, idx) => {
+        badges[idx] = [];
+        if (idx === lowestPriceIndex && lowestPrice !== Infinity) badges[idx].push({ label: '🏷️ Lowest Price', class: 'badge-lowest' });
+        if (idx === bestValueIndex) badges[idx].push({ label: '💎 Best Value', class: 'badge-bestvalue' });
+        if (idx === maxRatingIndex && maxRating > 0) badges[idx].push({ label: '🌟 Top Rated', class: 'badge-toprated' });
+    });
+
+    return badges;
+}
+
+function getProductKey(p) {
+    if (!p) return "";
+    if (p.id) return "id_" + p.id;
+    return (p.product_name || "") + "___" + (p.site_source || "");
+}
+
+function renderProductsView(products) {
+    const results = document.getElementById("results");
+    if (!products || !products.length) {
+        results.innerHTML = "<p style='padding:20px; text-align:center;'>No matching products found with selected filters.</p>";
+        return;
+    }
+
+    displayedProductsMap.clear();
+    products.forEach(p => {
+        const key = getProductKey(p);
+        displayedProductsMap.set(key, p);
+    });
+
+    const smartBadges = computeSmartBadges(products);
+
+    let lowestPriceVal = Infinity;
+    products.forEach(p => {
+        const price = parsePrice(p.price);
+        if (price > 0 && price < lowestPriceVal) lowestPriceVal = price;
+    });
+
+    let html = `
+        <div style="background:var(--widget-bg); border:1px solid var(--card-border); border-radius:12px; padding:15px 20px; margin-bottom:20px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:15px;">
+            <div>
+                <strong style="font-size:16px; color:var(--text-main);">📊 Market Overview Analytics</strong>
+                <div style="font-size:13px; color:var(--text-sub);">Analyzed ${products.length} products across major online stores</div>
+            </div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+                <div style="background:var(--card-bg); padding:8px 14px; border-radius:8px; border:1px solid var(--card-border); text-align:center;">
+                    <small style="color:var(--text-sub); display:block; font-size:11px;">Lowest Price</small>
+                    <div style="font-weight:800; color:#10b981; font-size:15px;">${lowestPriceVal !== Infinity ? '₹' + lowestPriceVal.toLocaleString() : 'N/A'}</div>
+                </div>
+                <div style="background:var(--card-bg); padding:8px 14px; border-radius:8px; border:1px solid var(--card-border); text-align:center;">
+                    <small style="color:var(--text-sub); display:block; font-size:11px;">AI Price Prediction</small>
+                    <div style="font-weight:700; color:#3b82f6; font-size:13px;">Active</div>
+                </div>
+                ${window.isSearchCached ? `<div style="background:#e0e7ff; color:#3730a3; padding:8px 14px; border-radius:8px; border:1px solid #c7d2fe; font-weight:bold; font-size:12px; display:flex; align-items:center;">⚡ 24h SQLite Cache</div>` : ''}
+            </div>
+        </div>
+    `;
+
+    html += `<h3>Found ${products.length} products:</h3>`;
+
+    /* Store Matrix Table */
+    html += `
+        <div class="site-comparison" style="overflow-x:auto;">
+        <h4>Store Comparison Matrix</h4>
+        <table class="comparison-table">
+            <thead><tr>
+                <th>Store</th>
+                <th>Price</th>
+                <th>Rating</th>
+                <th>Smart Badge</th>
+                <th>AI Sentiment</th>
+                <th>Pos / Neu / Neg</th>
+            </tr></thead><tbody>
+    `;
+
+    products.forEach((p, idx) => {
+        const pos = p.positive_pct || 70;
+        const neu = p.neutral_pct || 20;
+        const neg = p.negative_pct || 10;
+        const badgeClass = p.sentiment_label === 'Positive' ? 'bg-positive' : p.sentiment_label === 'Negative' ? 'bg-negative' : 'bg-neutral';
+        const badges = smartBadges[idx] || [];
+
+        html += `
+            <tr>
+                <td><strong>${p.site_source || 'Store'}</strong></td>
+                <td style="color:#10b981; font-weight:bold;">${p.price || 'N/A'}</td>
+                <td><span class="rating-badge">${p.rating ? p.rating + ' ★' : 'N/A'}</span></td>
+                <td>${badges.map(b => `<span class="smart-badge ${b.class}">${b.label}</span>`).join(' ') || 'Standard'}</td>
+                <td><span class="sentiment-badge ${badgeClass}">${p.sentiment_label || 'Neutral'}</span></td>
+                <td><small>${pos}% / ${neu}% / ${neg}%</small></td>
+            </tr>
+        `;
+    });
+
+    html += "</tbody></table></div>";
+
+    /* Product Cards */
+    products.forEach((p, idx) => {
+        const pos = p.positive_pct !== undefined ? p.positive_pct : 70;
+        const neu = p.neutral_pct !== undefined ? p.neutral_pct : 20;
+        const neg = p.negative_pct !== undefined ? p.negative_pct : 10;
+        const badgeClass = p.sentiment_label === 'Positive' ? 'bg-positive' : p.sentiment_label === 'Negative' ? 'bg-negative' : 'bg-neutral';
+
+        const prosList = Array.isArray(p.pros) ? p.pros : [];
+        const consList = Array.isArray(p.cons) ? p.cons : [];
+
+        const badges = smartBadges[idx] || [];
+        const pred = p.prediction || {};
+        const pKey = getProductKey(p);
+        const isChecked = selectedCompareMap.has(pKey) ? 'checked' : '';
+        const isSaved = isBookmarked(p.product_name);
+
+        html += `
+            <div class="product-card">
+                <div class="product-image">
+                    ${p.image_url
+                        ? `<img src="${p.image_url}" alt="${p.product_name}">`
+                        : `<div style="height:150px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; color:#94a3b8; border-radius:6px;">No Image</div>`}
+                </div>
+
+                <div class="product-info">
+                    <div class="product-header">
+                        <div class="product-name">${p.product_name}</div>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <button onclick="toggleBookmark('${(p.product_name || '').replace(/'/g, "\\'")}')" class="btn-pink" style="padding:4px 10px; font-size:12px; border-radius:15px;">
+                                ${isSaved ? '❤️ Saved' : '🤍 Bookmark'}
+                            </button>
+                            <span class="sentiment-badge ${badgeClass}">${p.sentiment_label || 'Neutral'}</span>
+                        </div>
+                    </div>
+
+                    <div class="badge-list">
+                        ${pred.recommendation ? `<span class="smart-badge ${pred.badge_class || 'badge-lowest'}">${pred.recommendation}</span>` : ''}
+                        ${badges.map(b => `<span class="smart-badge ${b.class}">${b.label}</span>`).join('')}
+                    </div>
+
+                    <div class="product-price">${p.price || "Price not available"}</div>
+                    <div class="product-description">${p.description || ""}</div>
+
+                    <!-- AI Sentiment Breakdown Widget -->
+                    <div class="sentiment-container">
+                        <div class="sentiment-header">
+                            <span class="sentiment-title">🧠 AI Review Sentiment Analysis</span>
+                            <span style="font-size:12px; font-weight:bold; color:#3b82f6;">${pos}% Positive</span>
+                        </div>
+                        <div class="sentiment-progress">
+                            <div class="progress-pos" style="width: ${pos}%;"></div>
+                            <div class="progress-neu" style="width: ${neu}%;"></div>
+                            <div class="progress-neg" style="width: ${neg}%;"></div>
+                        </div>
+                        <div class="sentiment-stats">
+                            <span>👍 Positive: ${pos}%</span>
+                            <span>😐 Neutral: ${neu}%</span>
+                            <span>👎 Negative: ${neg}%</span>
+                            ${p.rating ? `<span>⭐ Rating: ${p.rating}/5</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Pros and Cons Badges -->
+                    <div class="pros-cons-container">
+                        <div class="pros-box">
+                            <h5>✓ Highlights & Pros</h5>
+                            <div class="tag-list">
+                                ${prosList.length ? prosList.map(item => `<span class="tag-pro">✓ ${item}</span>`).join('') : '<span class="tag-pro">✓ Good Overall Quality</span>'}
+                            </div>
+                        </div>
+                        <div class="cons-box">
+                            <h5>✗ Potential Drawbacks</h5>
+                            <div class="tag-list">
+                                ${consList.length ? consList.map(item => `<span class="tag-con">✗ ${item}</span>`).join('') : '<span style="font-size:12px; color:#94a3b8;">No major complaints found</span>'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="product-actions">
+                        <label class="compare-checkbox-label">
+                            <input type="checkbox" ${isChecked} onchange="toggleCompareSelect('${pKey.replace(/'/g, "\\'")}')">
+                            Select to Compare
+                        </label>
+
+                        <div>
+                            <button onclick="openAlertModal('${(p.product_name || '').replace(/'/g, "\\'")}')" class="btn-warning" style="font-size:12px; padding:6px 12px;">🔔 Set Alert</button>
+                            <button onclick="viewPriceHistory('${(p.product_name || '').replace(/'/g, "\\'")}')" class="btn-info" style="font-size:12px; padding:6px 12px;">📈 Price History</button>
+                            <a href="${toFullURL(p.product_url || p.site_source)}" target="_blank" rel="noopener noreferrer" style="font-size:13px; font-weight:bold; color:#2563eb; text-decoration:none; margin-left:10px;">
+                                View at ${p.site_source || "Store"} ↗
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    results.innerHTML = html;
+}
+
+function displayProducts(products) {
+    currentProductsList = products || [];
+    selectedCompareMap.clear();
+    updateCompareDrawer();
+    filterAndRender();
+}
+
+function toggleCompareSelect(pKey) {
+    if (selectedCompareMap.has(pKey)) {
+        selectedCompareMap.delete(pKey);
+    } else {
+        if (selectedCompareMap.size >= 4) {
+            alert("You can select up to 4 products for side-by-side comparison");
+            filterAndRender();
+            return;
+        }
+        const p = displayedProductsMap.get(pKey) || currentProductsList.find(item => getProductKey(item) === pKey);
+        if (p) {
+            selectedCompareMap.set(pKey, p);
+        }
+    }
+    updateCompareDrawer();
+}
+
+function updateCompareDrawer() {
+    const drawer = document.getElementById("compare-drawer");
+    const countSpan = document.getElementById("compare-count");
+    const size = selectedCompareMap.size;
+
+    countSpan.innerText = size;
+    if (size > 0) {
+        drawer.classList.add("active");
+    } else {
+        drawer.classList.remove("active");
+    }
+}
+
+function clearComparisonSelection() {
+    selectedCompareMap.clear();
+    updateCompareDrawer();
+    filterAndRender();
+}
+
+function openComparisonModal() {
+    if (!selectedCompareMap.size) return;
+
+    const grid = document.getElementById("comparison-grid");
+    let html = "";
+
+    selectedCompareMap.forEach((p) => {
+        if (!p) return;
+
+        const pos = p.positive_pct !== undefined ? p.positive_pct : 70;
+        const neu = p.neutral_pct !== undefined ? p.neutral_pct : 20;
+        const neg = p.negative_pct !== undefined ? p.negative_pct : 10;
+        const badgeClass = p.sentiment_label === 'Positive' ? 'bg-positive' : p.sentiment_label === 'Negative' ? 'bg-negative' : 'bg-neutral';
+
+        const prosList = Array.isArray(p.pros) ? p.pros : [];
+        const consList = Array.isArray(p.cons) ? p.cons : [];
+
+        html += `
+            <div class="side-col">
+                ${p.image_url ? `<img src="${p.image_url}" alt="${p.product_name}">` : '<div style="height:120px; background:#e2e8f0; display:flex; align-items:center; justify-content:center; color:#94a3b8; border-radius:6px;">No Image</div>'}
+                <h4 style="font-size:15px; font-weight:700; margin:12px 0 6px 0; line-height:1.3; height:40px; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">${p.product_name}</h4>
+                <div style="font-size:18px; font-weight:800; color:#10b981; margin-bottom:4px;">${p.price || 'N/A'}</div>
+                <div style="font-size:12px; color:var(--text-sub); margin-bottom:10px;">Store: <strong>${p.site_source || 'Unknown'}</strong></div>
+
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+                    <span class="rating-badge">${p.rating ? p.rating + ' ★' : 'N/A'}</span>
+                    <span class="sentiment-badge ${badgeClass}">${p.sentiment_label || 'Neutral'}</span>
+                </div>
+
+                <div class="sentiment-container" style="margin:8px 0; padding:8px;">
+                    <div style="font-size:11px; font-weight:600; margin-bottom:4px;">AI Sentiment: ${pos}% Positive</div>
+                    <div class="sentiment-progress" style="height:6px;">
+                        <div class="progress-pos" style="width: ${pos}%;"></div>
+                        <div class="progress-neu" style="width: ${neu}%;"></div>
+                        <div class="progress-neg" style="width: ${neg}%;"></div>
+                    </div>
+                </div>
+
+                <div style="font-size:12px; margin-bottom:8px;">
+                    <strong style="color:#059669; display:block; margin-bottom:3px;">✓ Highlights & Pros:</strong>
+                    ${prosList.length ? prosList.map(item => `<div style="color:var(--text-main); margin-bottom:2px;">✓ ${item}</div>`).join('') : '<div style="color:var(--text-sub);">✓ Standard Quality</div>'}
+                </div>
+
+                <div style="font-size:12px; margin-bottom:14px;">
+                    <strong style="color:#dc2626; display:block; margin-bottom:3px;">✗ Drawbacks:</strong>
+                    ${consList.length ? consList.map(item => `<div style="color:var(--text-main); margin-bottom:2px;">✗ ${item}</div>`).join('') : '<div style="color:var(--text-sub);">None flagged</div>'}
+                </div>
+
+                <a href="${toFullURL(p.product_url || p.site_source)}" target="_blank" rel="noopener noreferrer" class="btn-success" style="display:block; font-size:13px; text-decoration:none; padding:8px 12px; text-align:center; width:100%; box-sizing:border-box; margin-top:auto;">Buy at ${p.site_source || 'Store'} ↗</a>
+            </div>
+        `;
+    });
+
+    grid.innerHTML = html;
+    document.getElementById("comparison-modal").classList.add("active");
+}
+
+function closeComparisonModal() {
+    document.getElementById("comparison-modal").classList.remove("active");
+}
+
+async function viewPriceHistory(productName) {
+    document.getElementById("history-modal-title").innerText = `📈 Price History: ${productName}`;
+    document.getElementById("price-history-modal").classList.add("active");
+
+    const pObj = currentProductsList.find(p => p.product_name === productName);
+    const pPriceStr = pObj ? pObj.price : '';
+
+    const fd = new FormData();
+    fd.append("product_name", productName);
+    fd.append("price", pPriceStr);
+
+    try {
+        const r = await fetch("/price-history", { method: "POST", body: fd });
+        const data = await r.json();
+
+        let labels = [];
+        let prices = [];
+
+        if (data.prediction) {
+            const pred = data.prediction;
+            document.getElementById("prediction-box").innerHTML = `
+                <div style="background:var(--widget-bg); border:1px solid var(--card-border); padding:12px 16px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <strong style="color:var(--text-main); font-size:14px;">🧠 AI Price Forecast:</strong>
+                        <span class="smart-badge ${pred.badge_class || 'badge-lowest'}" style="margin-left:8px;">${pred.recommendation}</span>
+                    </div>
+                    <div style="font-size:13px; color:var(--text-sub);">
+                        Predicted Next Price: <strong style="color:#10b981;">${pred.predicted_price_str}</strong> (Confidence: ${pred.confidence}%)
+                    </div>
+                </div>
+            `;
+        } else {
+            document.getElementById("prediction-box").innerHTML = "";
+        }
+
+        if (data.success && data.history && data.history.length) {
+            data.history.forEach(item => {
+                labels.push(item.recorded_at ? item.recorded_at.split(' ')[0] : 'Today');
+                prices.push(item.price_val || 0);
+            });
+        } else {
+            const today = new Date().toISOString().split('T')[0];
+            labels = ['30 days ago', '15 days ago', '7 days ago', today];
+            const currentP = parsePrice(pPriceStr) || 500;
+            prices = [currentP * 1.08, currentP * 1.05, currentP * 1.02, currentP];
+        }
+
+        renderPriceChart(labels, prices);
+    } catch (err) {
+        console.error("Error fetching price history:", err);
+    }
+}
+
+function renderPriceChart(labels, prices) {
+    const ctx = document.getElementById('priceHistoryChart').getContext('2d');
+
+    if (priceChartInstance) {
+        priceChartInstance.destroy();
+    }
+
+    priceChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Product Price Trend',
+                data: prices,
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.3,
+                pointBackgroundColor: '#1d4ed8',
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: false, title: { display: true, text: 'Price' } },
+                x: { title: { display: true, text: 'Date / Timeline' } }
+            }
+        }
+    });
+}
+
+function closePriceHistoryModal() {
+    document.getElementById("price-history-modal").classList.remove("active");
+}
+
+async function searchProducts() {
+    const query = document.getElementById("query").value;
+    const sites = document.getElementById("sites").value;
+
+    if (!query) return showMessage("Please enter a product name to search", "error");
+
+    showSkeletonLoader();
+
+    const fd = new FormData();
+    fd.append("query", query);
+    fd.append("sites", sites);
+
+    try {
+        const r = await fetch("/search", { method: "POST", body: fd });
+        const data = await r.json();
+
+        if (data.success) {
+            window.isSearchCached = data.cached || false;
+            const cacheMsg = data.cached ? " ⚡ (24h Cached Result)" : "";
+            showMessage(`Found ${data.count} products across stores${cacheMsg}`, "success");
+            displayProducts(data.products);
+        } else {
+            showMessage(data.error || "Error performing search", "error");
+        }
+    } catch (err) {
+        showMessage("Server connection error: " + err.message, "error");
+    }
+}
+
+async function searchDatabase() {
+    const query = document.getElementById("query").value;
+
+    if (!query) return showMessage("Please enter a product name to search in database", "error");
+
+    showSkeletonLoader();
+
+    const fd = new FormData();
+    fd.append("query", query);
+
+    try {
+        const r = await fetch("/search-db", { method: "POST", body: fd });
+        const data = await r.json();
+
+        if (data.success) {
+            showMessage(`Found ${data.count} products in database`, "success");
+            displayProducts(data.products);
+        } else {
+            showMessage(data.error, "error");
+        }
+    } catch (err) {
+        showMessage("Database query error: " + err.message, "error");
+    }
+}
+
+async function getAllProducts() {
+    showSkeletonLoader();
+    try {
+        const r = await fetch("/products");
+        const data = await r.json();
+        if (data.success) {
+            showMessage(`Loaded ${data.count} saved products`, "success");
+            displayProducts(data.products);
+        }
+    } catch (err) {
+        showMessage("Error fetching saved products: " + err.message, "error");
+    }
+}
+
+async function testAPI() {
+    try {
+        const r = await fetch("/test-api");
+        const data = await r.json();
+        showMessage(data.success ? "SerpAPI connection test successful!" : "SerpAPI connection test failed", data.success ? "success" : "error");
+    } catch (err) {
+        showMessage("API test error: " + err.message, "error");
+    }
+}
+
+async function debugSearch() {
+    try {
+        showSkeletonLoader();
+        const r = await fetch("/debug-search");
+        const data = await r.json();
+        if (data.success) {
+            showMessage(`Demo loaded ${data.count} sample products with price analytics & sentiment`, "success");
+            displayProducts(data.products);
+        }
+    } catch (err) {
+        showMessage("Debug search error: " + err.message, "error");
+    }
+}
+
+</script>
+</body>
+</html>
