@@ -1,15 +1,15 @@
 
 import os
 import json
+import math
 
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
 
 from database import (
     init_db,
     get_price_history_for_product,
     create_price_alert,
-    get_all_price_alerts,
     get_cached_search,
     save_cached_search
 )
@@ -20,7 +20,7 @@ from price_predictor import PricePredictor
 
 
 # ============================================================
-# FLASK APPLICATION CONFIGURATION
+# 1. APPLICATION CONFIGURATION
 # ============================================================
 
 load_dotenv()
@@ -36,197 +36,106 @@ if not app.secret_key:
 
 SERPAPI_KEY = os.getenv("SERPAPI_KEY")
 
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-
-
-# ============================================================
-# INITIALIZE DATABASE
-# ============================================================
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=1024 * 1024
+)
 
 init_db()
 
 
 # ============================================================
-# HOME PAGE
+# 2. HOME PAGE
 # ============================================================
 
 @app.route("/")
 def index():
-    """Main dashboard."""
     return render_template("index.html")
 
 
 # ============================================================
-# TEST SERPAPI CONNECTION
+# 3. PRODUCT SERIALIZATION
 # ============================================================
 
-@app.route("/test-api")
-def test_api():
-    """Test SerpAPI connection."""
+def parse_json_list(value):
+    """Safely convert stored JSON lists into Python lists."""
 
-    serpapi_service = SerpApiService(SERPAPI_KEY)
-    success = serpapi_service.test_api_connection()
+    if isinstance(value, list):
+        return value
 
-    return jsonify({
-        "success": success,
-        "message": "API test completed - check console for details"
-    })
+    if not value:
+        return []
 
+    if isinstance(value, str):
+        try:
+            result = json.loads(value)
+            return result if isinstance(result, list) else []
+        except (ValueError, TypeError):
+            return []
 
-# ============================================================
-# PRODUCT SERIALIZATION
-# ============================================================
+    return []
+
 
 def serialize_product(product):
-    """Convert a product object or dictionary to JSON data."""
+    """Convert a product object or SQLite row to JSON."""
 
     predictor = PricePredictor()
 
     if isinstance(product, dict) or hasattr(product, "keys"):
 
-        pros_raw = (
-            product["pros"]
-            if "pros" in product.keys() and product["pros"]
-            else "[]"
-        )
+        keys = product.keys()
 
-        cons_raw = (
-            product["cons"]
-            if "cons" in product.keys() and product["cons"]
-            else "[]"
-        )
-
-        try:
-            pros = (
-                json.loads(pros_raw)
-                if isinstance(pros_raw, str)
-                else (pros_raw or [])
-            )
-        except Exception:
-            pros = []
-
-        try:
-            cons = (
-                json.loads(cons_raw)
-                if isinstance(cons_raw, str)
-                else (cons_raw or [])
-            )
-        except Exception:
-            cons = []
-
-        p_name = product["product_name"]
-        p_price = product["price"]
-
-        prediction = predictor.analyze_price_trend(
-            p_name,
-            p_price
-        )
-
-        return {
-            "id": product["id"] if "id" in product.keys() else None,
-            "product_name": p_name,
-            "description": product["description"],
-            "price": p_price,
-            "reviews": product["reviews"],
-            "latest_reviews": product["latest_reviews"],
-            "site_source": product["site_source"],
-            "image_url": product["image_url"],
-            "product_url": product["product_url"],
-            "rating": product["rating"] if "rating" in product.keys() else 0,
-            "review_count": product["review_count"] if "review_count" in product.keys() else 0,
-            "sentiment_score": product["sentiment_score"] if "sentiment_score" in product.keys() else 0.0,
-            "sentiment_label": product["sentiment_label"] if "sentiment_label" in product.keys() else "Neutral",
-            "positive_pct": product["positive_pct"] if "positive_pct" in product.keys() else 70,
-            "neutral_pct": product["neutral_pct"] if "neutral_pct" in product.keys() else 20,
-            "negative_pct": product["negative_pct"] if "negative_pct" in product.keys() else 10,
-            "pros": pros,
-            "cons": cons,
-            "prediction": prediction,
-            "created_at": str(product["created_at"]) if "created_at" in product.keys() else None
-        }
+        def get_value(key, default=None):
+            return product[key] if key in keys else default
 
     else:
 
-        pros_raw = getattr(product, "pros", "[]")
-        cons_raw = getattr(product, "cons", "[]")
+        def get_value(key, default=None):
+            return getattr(product, key, default)
 
-        try:
-            pros = (
-                json.loads(pros_raw)
-                if isinstance(pros_raw, str)
-                else (pros_raw or [])
-            )
-        except Exception:
-            pros = []
+    product_name = get_value("product_name", "")
+    price = get_value("price", 0)
 
-        try:
-            cons = (
-                json.loads(cons_raw)
-                if isinstance(cons_raw, str)
-                else (cons_raw or [])
-            )
-        except Exception:
-            cons = []
+    prediction = predictor.analyze_price_trend(
+        product_name,
+        price
+    )
 
-        prediction = predictor.analyze_price_trend(
-            product.product_name,
-            product.price
+    return {
+        "id": get_value("id"),
+        "product_name": product_name,
+        "description": get_value("description"),
+        "price": price,
+        "reviews": get_value("reviews"),
+        "latest_reviews": get_value("latest_reviews"),
+        "site_source": get_value("site_source"),
+        "image_url": get_value("image_url"),
+        "product_url": get_value("product_url"),
+        "rating": get_value("rating", 0),
+        "review_count": get_value("review_count", 0),
+        "sentiment_score": get_value("sentiment_score", 0.0),
+        "sentiment_label": get_value("sentiment_label", "Neutral"),
+        "positive_pct": get_value("positive_pct", 70),
+        "neutral_pct": get_value("neutral_pct", 20),
+        "negative_pct": get_value("negative_pct", 10),
+        "pros": parse_json_list(get_value("pros", "[]")),
+        "cons": parse_json_list(get_value("cons", "[]")),
+        "prediction": prediction,
+        "created_at": (
+            str(get_value("created_at"))
+            if get_value("created_at") is not None
+            else None
         )
-
-        return {
-            "product_name": product.product_name,
-            "description": product.description,
-            "price": product.price,
-            "reviews": product.reviews,
-            "latest_reviews": product.latest_reviews,
-            "site_source": product.site_source,
-            "image_url": product.image_url,
-            "product_url": product.product_url,
-            "rating": product.rating,
-            "review_count": product.review_count,
-            "sentiment_score": getattr(product, "sentiment_score", 0.0),
-            "sentiment_label": getattr(product, "sentiment_label", "Neutral"),
-            "positive_pct": getattr(product, "positive_pct", 70),
-            "neutral_pct": getattr(product, "neutral_pct", 20),
-            "negative_pct": getattr(product, "negative_pct", 10),
-            "pros": pros,
-            "cons": cons,
-            "prediction": prediction
-        }
+    }
 
 
 # ============================================================
-# DEBUG SEARCH
-# ============================================================
-
-@app.route("/debug-search")
-def debug_search():
-    """Test product search locally."""
-
-    serpapi_service = SerpApiService(SERPAPI_KEY)
-
-    test_products = serpapi_service.search_products("iphone")
-
-    products_data = [
-        serialize_product(p)
-        for p in test_products
-    ]
-
-    return jsonify({
-        "success": True,
-        "products": products_data,
-        "count": len(products_data)
-    })
-
-
-# ============================================================
-# LIVE PRODUCT SEARCH
+# 4. LIVE PRODUCT SEARCH
 # ============================================================
 
 @app.route("/search", methods=["POST"])
 def search_products():
-    """Search products using SerpAPI and SQLite caching."""
 
     query = request.form.get("query", "").strip()
     sites_input = request.form.get("sites", "").strip()
@@ -236,69 +145,73 @@ def search_products():
             "error": "Query is required"
         }), 400
 
-    sites = []
+    if len(query) > 200:
+        return jsonify({
+            "error": "Search query is too long"
+        }), 400
 
-    if sites_input:
-        sites = [
-            site.strip()
-            for site in sites_input.split(",")
-            if site.strip()
-        ]
+    sites = [
+        site.strip()
+        for site in sites_input.split(",")
+        if site.strip()
+    ]
 
-    # Check cached search results
-    if not sites:
-
-        cached_data = get_cached_search(query)
-
-        if cached_data:
-
-            print(
-                f"[CACHE HIT] Returning cached results for '{query}'"
-            )
-
-            return jsonify({
-                "success": True,
-                "products": cached_data,
-                "count": len(cached_data),
-                "cached": True
-            })
-
-    print(
-        f"[SEARCH] Fetching live SerpAPI results - "
-        f"Query: '{query}', Sites: {sites}"
-    )
-
-    serpapi_service = SerpApiService(SERPAPI_KEY)
+    if len(sites) > 10:
+        return jsonify({
+            "error": "Too many store filters"
+        }), 400
 
     try:
 
+        # Return cached results when available.
+        if not sites:
+
+            cached_data = get_cached_search(query)
+
+            if cached_data:
+
+                print(f"[CACHE HIT] {query}")
+
+                return jsonify({
+                    "success": True,
+                    "products": cached_data,
+                    "count": len(cached_data),
+                    "cached": True
+                })
+
+        if not SERPAPI_KEY:
+            return jsonify({
+                "error": "Product search API is not configured"
+            }), 503
+
+        print(f"[SEARCH] {query}")
+
+        service = SerpApiService(SERPAPI_KEY)
+
         if sites:
-            products = serpapi_service.search_multiple_sites(
+            products = service.search_multiple_sites(
                 query,
                 sites
             )
         else:
-            products = serpapi_service.search_multiple_sites(
-                query
-            )
+            products = service.search_multiple_sites(query)
 
-        # Save products to SQLite
+        # Save products to SQLite.
         for product in products:
 
             try:
                 product.save()
-
-            except Exception as e:
-                print(
-                    f"[WARNING] Could not save product: {e}"
+            except Exception:
+                app.logger.exception(
+                    "Could not save a product"
                 )
 
         products_data = [
-            serialize_product(p)
-            for p in products
+            serialize_product(product)
+            for product in products
         ]
 
-        # Save search results to cache
+        # Cache results.
         if not sites and products_data:
 
             save_cached_search(
@@ -307,8 +220,7 @@ def search_products():
             )
 
         print(
-            f"[OK] Search completed - "
-            f"Found {len(products_data)} products"
+            f"[OK] Found {len(products_data)} products"
         )
 
         return jsonify({
@@ -318,7 +230,7 @@ def search_products():
             "cached": False
         })
 
-    except Exception as e:
+    except Exception:
 
         app.logger.exception("Product search failed")
 
@@ -328,20 +240,19 @@ def search_products():
 
 
 # ============================================================
-# GET ALL PRODUCTS
+# 5. GET STORED PRODUCTS
 # ============================================================
 
-@app.route("/products")
+@app.route("/products", methods=["GET"])
 def get_products():
-    """Retrieve products stored in SQLite."""
 
     try:
 
         products = Product.get_all()
 
         products_data = [
-            serialize_product(p)
-            for p in products
+            serialize_product(product)
+            for product in products
         ]
 
         return jsonify({
@@ -355,27 +266,27 @@ def get_products():
         app.logger.exception("Unable to retrieve products")
 
         return jsonify({
-            "error": "Unable to retrieve products."
+            "error": "Unable to retrieve products"
         }), 500
 
 
 # ============================================================
-# SEARCH LOCAL DATABASE
+# 6. SEARCH LOCAL DATABASE
 # ============================================================
 
 @app.route("/search-db", methods=["POST"])
 def search_database():
-    """Search stored products by name."""
 
-    query = request.form.get(
-        "query",
-        ""
-    ).strip()
+    query = request.form.get("query", "").strip()
 
     if not query:
-
         return jsonify({
             "error": "Query is required"
+        }), 400
+
+    if len(query) > 200:
+        return jsonify({
+            "error": "Search query is too long"
         }), 400
 
     try:
@@ -383,8 +294,8 @@ def search_database():
         products = Product.search_by_name(query)
 
         products_data = [
-            serialize_product(p)
-            for p in products
+            serialize_product(product)
+            for product in products
         ]
 
         return jsonify({
@@ -398,46 +309,45 @@ def search_database():
         app.logger.exception("Database search failed")
 
         return jsonify({
-            "error": "Database search failed."
+            "error": "Database search failed"
         }), 500
 
 
 # ============================================================
-# PRODUCT PRICE HISTORY
+# 7. PRICE HISTORY AND PREDICTION
 # ============================================================
 
 @app.route("/price-history", methods=["GET", "POST"])
 def price_history():
-    """Retrieve price history and prediction information."""
 
     if request.method == "POST":
 
         product_name = request.form.get(
-            "product_name",
-            ""
+            "product_name", ""
         ).strip()
 
         price_str = request.form.get(
-            "price",
-            ""
+            "price", ""
         ).strip()
 
     else:
 
         product_name = request.args.get(
-            "product_name",
-            ""
+            "product_name", ""
         ).strip()
 
         price_str = request.args.get(
-            "price",
-            ""
+            "price", ""
         ).strip()
 
     if not product_name:
-
         return jsonify({
             "error": "Product name is required"
+        }), 400
+
+    if len(product_name) > 300:
+        return jsonify({
+            "error": "Product name is too long"
         }), 400
 
     try:
@@ -465,44 +375,41 @@ def price_history():
         app.logger.exception("Price history request failed")
 
         return jsonify({
-            "error": "Unable to retrieve price history."
+            "error": "Unable to retrieve price history"
         }), 500
 
 
 # ============================================================
-# PRICE ALERTS
+# 8. PRICE ALERT ACCESS CONTROL
 # ============================================================
 
-@app.route("/alerts/all")
+@app.route("/alerts/all", methods=["GET"])
 def get_alerts():
-    """Retrieve saved price alerts."""
 
-    try:
+    # This application does not yet implement
+    # authenticated user-specific alert retrieval.
+    #
+    # Returning every saved alert publicly would
+    # expose other users' information.
+    #
+    # Keep this endpoint disabled until authentication
+    # and per-user database queries are implemented.
 
-        alerts = get_all_price_alerts()
-
-        return jsonify({
-            "success": True,
-            "alerts": alerts,
-            "count": len(alerts)
-        })
-
-    except Exception:
-
-        app.logger.exception("Unable to retrieve alerts")
-
-        return jsonify({
-            "error": "Unable to retrieve price alerts."
-        }), 500
+    return jsonify({
+        "success": False,
+        "error": (
+            "Alert listing is unavailable until "
+            "user authentication is implemented."
+        )
+    }), 403
 
 
 # ============================================================
-# TRENDING PRODUCT KEYWORDS
+# 9. TRENDING PRODUCT KEYWORDS
 # ============================================================
 
-@app.route("/trending")
+@app.route("/trending", methods=["GET"])
 def trending_keywords():
-    """Return suggested product search keywords."""
 
     trending = [
         "iPhone 15 Pro",
@@ -520,21 +427,18 @@ def trending_keywords():
 
 
 # ============================================================
-# CREATE PRICE ALERT
+# 10. CREATE PRICE ALERT
 # ============================================================
 
 @app.route("/set-alert", methods=["POST"])
 def set_alert():
-    """Create a price drop alert."""
 
     product_name = request.form.get(
-        "product_name",
-        ""
+        "product_name", ""
     ).strip()
 
     target_price = request.form.get(
-        "target_price",
-        ""
+        "target_price", ""
     ).strip()
 
     if not product_name or not target_price:
@@ -543,12 +447,18 @@ def set_alert():
             "error": "Product name and target price are required"
         }), 400
 
+    if len(product_name) > 300:
+
+        return jsonify({
+            "error": "Product name is too long"
+        }), 400
+
     try:
 
-        t_price = float(target_price)
+        price = float(target_price)
 
-        if not (0 < t_price < float("inf")):
-            raise ValueError("Invalid target price")
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError("Invalid price")
 
     except (ValueError, OverflowError):
 
@@ -560,59 +470,49 @@ def set_alert():
 
         alert_id = create_price_alert(
             product_name,
-            t_price
+            price
         )
 
         return jsonify({
             "success": True,
             "message": (
                 f"Price alert set for {product_name} "
-                f"at ₹{t_price:,.2f}"
+                f"at ₹{price:,.2f}"
             ),
             "alert_id": alert_id
         })
 
     except Exception:
 
-        app.logger.exception("Unable to create price alert")
+        app.logger.exception("Price alert creation failed")
 
         return jsonify({
-            "error": "Unable to create price alert."
+            "error": "Unable to create price alert"
         }), 500
 
 
 # ============================================================
-# DATABASE STATUS
+# 11. SECURITY RESPONSE HEADERS
 # ============================================================
 
-@app.route("/db-status")
-def db_status():
-    """Check the local product database."""
+@app.after_request
+def add_security_headers(response):
 
-    try:
+    response.headers["X-Content-Type-Options"] = "nosniff"
 
-        products = Product.get_all()
+    response.headers["X-Frame-Options"] = "DENY"
 
-        return jsonify({
-            "success": True,
-            "total_products": len(products),
-            "products": [
-                dict(product)
-                for product in products
-            ]
-        })
+    response.headers["Referrer-Policy"] = (
+        "strict-origin-when-cross-origin"
+    )
 
-    except Exception:
+    response.headers["Cache-Control"] = "no-store"
 
-        app.logger.exception("Database status check failed")
-
-        return jsonify({
-            "error": "Database status check failed."
-        }), 500
+    return response
 
 
 # ============================================================
-# RUN APPLICATION
+# 12. LOCAL DEVELOPMENT SERVER
 # ============================================================
 
 if __name__ == "__main__":
