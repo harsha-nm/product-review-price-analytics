@@ -18,9 +18,14 @@ from models import Product
 from price_predictor import PricePredictor
 
 app = Flask(__name__)
-app.secret_key = "mca_product_review_secret_key_2026"
 load_dotenv()
 
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+
+if not app.secret_key:
+    raise RuntimeError(
+        "FLASK_SECRET_KEY is missing. Set it in your .env file."
+    )
 SERPAPI_KEY = os.getenv("SERPAPI_KEY")
 
 # Initialize database
