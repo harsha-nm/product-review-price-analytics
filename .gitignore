@@ -2,3 +2,7 @@ venv/
 .env
 __pycache__/
 *.pyc
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
